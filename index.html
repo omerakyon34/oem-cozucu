@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>En Çok Tedarik Edilen Parçalar - OEM Çözücü Pro</title>
+    <style>
+        :root {
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --primary: #2980b9;
+            --primary-hover: #1f618d;
+            --text-main: #2c3e50;
+            --border: #dcdde1;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { background: var(--bg-color); color: var(--text-main); display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+        .app-container { background: var(--card-bg); width: 100%; max-width: 750px; padding: 30px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
+        h2 { text-align: center; margin-bottom: 25px; font-size: 22px; color: #1e272e; }
+        .input-group { margin-bottom: 18px; }
+        label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: #7f8c8d; text-transform: uppercase; }
+        input { width: 100%; padding: 14px 16px; border: 2px solid var(--border); border-radius: 10px; font-size: 16px; outline: none; transition: border 0.2s; }
+        input:focus { border-color: var(--primary); }
+        .btn-search { width: 100%; padding: 15px; background: var(--primary); color: white; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; transition: background 0.2s; }
+        .btn-search:hover { background: var(--primary-hover); }
+        
+        .result-card { display: none; margin-top: 25px; padding: 20px; background: #f8f9fa; border-left: 5px solid var(--primary); border-radius: 8px; animation: fadeIn 0.3s ease; }
+        .result-item { margin-bottom: 12px; border-bottom: 1px solid #edf2f7; padding-bottom: 8px; }
+        .result-item:last-child { margin-bottom: 0; border: none; }
+        .label-title { font-size: 12px; color: #95a5a6; font-weight: bold; text-transform: uppercase; }
+        .value-text { font-size: 16px; font-weight: 600; margin-top: 2px; color: #2d3748; }
+        .badge { display: inline-block; padding: 4px 8px; background: #e8f8f5; color: #27ae60; border-radius: 5px; font-size: 11px; font-weight: bold; margin-top: 5px; }
+        .btn-copy { display: inline-block; margin-top: 5px; padding: 4px 8px; background: #34495e; color: white; border: none; border-radius: 4px; font-size: 11px; cursor: pointer; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <h2>🚗 Yüksek Sirkülasyonlu Parça OEM Çözücü</h2>
+    
+    <div class="input-group">
+        <label for="shaseGiris">17 Haneli Şase Numarası (VIN)</label>
+        <input type="text" id="shaseGiris" placeholder="Şase Numarasını Girin (Örn: ZFA356000...)" maxlength="17">
+    </div>
+    
+    <div class="input-group">
+        <label for="parcaGiris">Aranan Parça (Örn: filtre, balata, tampon, podye, salıncak, silecek motoru)</label>
+        <input type="text" id="parcaGiris" placeholder="Parça adı veya yönünü yazın...">
+    </div>
+    
+    <button class="btn-search" onclick="kesinSorgula()">ŞASEDEN ÇÖZ VE PARÇALARI LİSTELE</button>
+
+    <div id="sonucKutusu" class="result-card">
+        <div class="result-item">
+            <div class="label-title">Şaseden Çözülen Detaylı Araç Künyesi</div>
+            <div id="aracSonuc" class="value-text">-</div>
+            <div class="badge">✓ En Çok Tedarik Edilen Parça Grupları Entegre Edildi</div>
+        </div>
+        <div class="result-item" style="margin-top: 15px;">
+            <div class="label-title" style="color: var(--primary);">Eşleşen Kesin Referans / OEM Kodları</div>
+            <div id="oemSonuc" class="value-text" style="color: #27ae60; font-size: 17px; word-break: break-all;">-</div>
+            <button class="btn-copy" onclick="kopyalaKodu()">Referansları Kopyala</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 1. ADIM: 9 HANELİ SABİT GLOBAL ŞASE KÜNYE VERİTABANI
+    const KUNYE_VIN_HARITASI = {
+        "ZFA356000": { marka: "FIAT", model: "Egea (Sedan/HB)", havuzId: "FIAT_EGEA" },
+        "NM4356000": { marka: "FIAT", model: "Egea (Tofaş Üretim Serisi)", havuzId: "FIAT_EGEA" },
+        "ZFA152000": { marka: "FIAT", model: "Linea (Sedan)", havuzId: "FIAT_LINEA" },
+        "ZFA263000": { marka: "FIAT", model: "Doblo (Hafif Ticari)", havuzId: "FIAT_DOBLO" },
+        "WVWZZZAUZ": { marka: "VOLKSWAGEN", model: "Golf 7 (Hatchback)", havuzId: "VAG_GOLF7" },
+        "WVWZZZ3CZ": { marka: "VOLKSWAGEN", model: "Passat B8 (Sedan)", havuzId: "VAG_PASSATB8" },
+        "VF1K9A000": { marka: "RENAULT", model: "Clio 4 (Hatchback)", havuzId: "REN_CLIO4" },
+        "VF1RFB000": { marka: "RENAULT", model: "Megane 4 (Sedan/HB)", havuzId: "REN_MEGANE4" },
+        "WF0FXXGAK": { marka: "FORD", model: "Focus 3 (Sedan/HB)", havuzId: "FORD_FOCUS3" },
+        "SB1Z45EE0": { marka: "TOYOTA", model: "Corolla (Sedan)", havuzId: "TOYOTA_COROLLA" },
+        "WDF246000": { marka: "MERCEDES-BENZ", model: "A-Class / B-Class", havuzId: "BENZ_A_CLASS" },
+        "WBA1R1100": { marka: "BMW", model: "1 Series (F20)", havuzId: "BMW_F20" },
+        "VF38BHZ00": { marka: "PEUGEOT", model: "308 / 3008", havuzId: "PSA_308" }
+    };
+
+    // 2. ADIM: İSKELET, YÖNLÜ KAROSER VE EN ÇOK TEDARİK EDİLEN MEKANİK PARÇA KATALOĞU
+    const ENTEGRE_MOTOR_OEM_KATALOG = {
+        "FIAT_EGEA": {
+            // Karoser, İskelet ve Yönlü Parçalar
+            "on tampon": "52028124", "arka tampon": "52031405", "on panel": "52028541", "direksiyon": "52044510", "airbag beyni": "52034101",
+            "on sag far": "52039210", "on sol far": "52039211", "arka sag stop lambasi": "52041024", "arka sol stop lambasi": "52041025",
+            "on sag sis fari": "52039225", "on sol sis fari": "52039226", "on sag camurluk": "52025114", "on sol camurluk": "52025115",
+            "on sag kapi saci": "52028110", "on sol kapi saci": "52028111", "on sag amortisor": "51957262", "on sol amortisor": "51957263",
+            "on sag salincak": "52053421", "on sol salincak": "52053422", "on sag rot basi": "77363828", "on sol rot basi": "77363829",
+            "on sag podye saci": "52055104", "on sol podye saci": "52055105", "on sasi traversi": "52029514", "arka dingil traversi": "52031402",
+            // En Çok Tedarik Edilen Mekanik ve Bakım Parçaları
+            "yag filtresi": "55242758", "hava filtresi": "51830174", "polen filtresi": "51854975", "mazot yakit filtresi": "77366565",
+            "on fren balatasi": "71770085", "arka fren balatasi": "71772522", "on fren diski": "51871213", "arka fren diski": "51877991",
+            "triger zincir seti": "55282214", "devirdaim su pompasi": "55221397", "v kayisi alternator": "55223438", "termostat": "55202176",
+            "debriyaj seti baski balata": "71734938", "volant": "55221430", "motor su radyatoru": "51877402", "aku": "51816427",
+            "on cam silecek motoru": "51834012", "sarj dinamosu alternator": "51824120", "mars motoru": "51832104"
+        },
+        "FIAT_LINEA": {
+            "on tampon": "51824102", "arka tampon": "51824150", "on panel": "51834015", "direksiyon": "51893210", "airbag beyni": "51834110",
+            "on sag far": "51834210", "on sol far": "51834211", "arka sag stop lambasi": "51855210", "arka sol stop lambasi": "51855211",
+            "on sag sis fari": "51855215", "on sol sis fari": "51855216", "on sag amortisor": "51810531", "on sol amortisor": "51810532",
+            "on sag salincak": "51892271", "on sol salincak": "51892272", "yag filtresi": "46751179", "hava filtresi": "51830174",
+            "on fren balatasi": "71770085", "triger seti": "71771575", "devirdaim su pompasi": "46815181"
+        },
+        "FIAT_DOBLO": {
+            "on tampon": "735511322", "arka tampon": "735511360", "on panel": "51841005", "direksiyon": "51893412", "airbag beyni": "51932145",
+            "on sag far": "51842120", "on sol far": "51842121", "yag filtresi": "55256473", "hava filtresi": "46783544", "on fren balatasi": "77365465"
+        },
+        "VAG_GOLF7": {
+            // Karoser, İskelet ve Yönlü Parçalar
+            "on tampon": "5G0807217GRU", "arka tampon": "5G0807417GRU", "on panel": "5G0805588AK", "direksiyon": "5G0419091", "airbag beyni": "5Q0959655",
+            "on sag far": "5G1941006", "on sol far": "5G1941005", "arka sag stop lambasi": "5G0945096", "arka sol stop lambasi": "5G0945095",
+            "on sag sis fari": "5G0941700", "on sol sis fari": "5G0941699", "on sag camurluk": "5G0821022A", "on sol camurluk": "5G08210211A",
+            "on sag amortisor": "5Q0413031GM", "on sol amortisor": "5Q0413031GN", "on sag salincak": "5Q0407151R", "on sol salincak": "5Q0407152R",
+            "on sag rot basi": "1K0423811J", "on sol rot basi": "1K0423812J", "on sasi traversi": "5Q0199369G", "arka dingil traversi": "5Q0505049C",
+            // Tedarik Parçaları
+            "yag filtresi": "03L115562 / 04E115561H", "hava filtresi": "1K0129620D", "polen filtresi": "5Q0819653", "mazot yakit filtresi": "7N0127177B",
+            "on fren balatasi": "5Q0698151B", "arka fren balatasi": "5Q0698451", "on fren diski": "5Q0615301A", "triger kayis seti": "03L198119A",
+            "devirdaim su pompasi": "03L121011G", "buji": "04E905612C", "atesleme bobini": "04E905110K", "motor su radyatoru": "5Q0121251F"
+        },
+        "VAG_PASSATB8": {
+            "on tampon": "3G0807217GRU", "arka tampon": "3G0807417GRU", "on panel": "3G0805588", "direksiyon": "3G0419091", "airbag beyni": "5Q0959655B",
+            "on sag far": "3G1941006", "on sol far": "3G1941005", "on sag sis fari": "3G0941700", "on sol sis fari": "3G0941699",
+            "yag filtresi": "03L115562", "hava filtresi": "1K0129620D", "on fren balatasi": "3AA698451"
+        },
+        "REN_CLIO4": {
+            // Karoser, İskelet ve Yönlü Parçalar
+            "on tampon": "620228124R", "arka tampon": "850226341R", "on panel": "622104149R", "direksiyon": "484303412R", "airbag beyni": "985101245R",
+            "on sag far": "260105344R", "on sol far": "260604619R", "arka sag stop lambasi": "265500023R", "arka sol stop lambasi": "265550324R",
+            "on sag sis fari": "261500097R", "on sol sis fari": "261500098R", "on sag camurluk": "631008681R", "on sol camurluk": "631015639R",
+            "on sag amortisor": "543028126R", "on sol amortisor": "543028127R", "on sag salincak": "545008638R", "on sol salincak": "545018135R",
+            "on sasi traversi": "544011875R", "arka dingil traversi": "555018442R",
+            // Tedarik Parçaları
+            "yag filtresi": "152093920R", "hava filtresi": "165460509R", "polen filtresi": "272773016R", "mazot yakit filtresi": "164000797R",
+            "on fren balatasi": "410605961R", "arka fren balatasi": "440603905R", "on fren diski": "402064155R", "triger kayis seti": "130C11553R",
+            "devirdaim su pompasi": "210101302R"
+        },
+        "REN_MEGANE4": {
+            "on tampon": "620225694R", "arka tampon": "850224102R", "on panel": "622100005R", "direksiyon": "484301105R", "airbag beyni": "985100001R",
+            "on sag far": "260104631R", "on sol far": "260608232R", "on sag sis fari": "261500097R", "on sol sis fari": "261500098R",
+            "yag filtresi": "152085758R", "hava filtresi": "165467674R", "on fren balatasi": "410608481R"
+        },
+        "FORD_FOCUS3": {
+            "on tampon": "1715689", "arka tampon": "1797223", "on panel": "1848220", "direksiyon": "1783353", "airbag beyni": "1851900",
+            "on sag far": "1715700", "on sol far": "1715701", "on sag sis fari": "1250507", "on sol sis fari": "1250508",
+            "on sag amortisor": "1919323", "on sol amortisor": "1919324", "on sasi traversi": "1521602",
+            "yag filtresi": "2468342", "hava filtresi": "1848220", "on fren balatasi": "1824346", "triger seti": "1840134"
+        },
+        "TOYOTA_COROLLA": {
+            "on tampon": "52119-02A30", "arka tampon": "52159-02A50", "on panel": "53201-02450", "direksiyon": "45126-02150", "airbag beyni": "89170-02450",
+            "on sag far": "81110-02E50", "on sol far": "81150-02E50", "on sag sis fari": "81210-0D040", "on sol sis fari": "81220-0D040",
+            "on sag amortisor": "48510-09Y10", "on sol amortisor": "48520-09Y10", "on sasi traversi": "51401-02110",
+            "yag filtresi": "90915-YZZN1", "hava filtresi": "17801-21050", "on fren balatasi": "04465-02390"
+        },
+        "BENZ_A_CLASS": {
+            "on tampon": "A2468800000", "arka tampon": "A2468801111", "on panel": "A2465001303", "direksiyon": "A2464600000", "airbag beyni": "A2469000000",
+            "on sag far": "A2469060200", "on sol far": "A2469060100", "on sag sis fari": "A2048200156", "on sol sis fari": "A2048200256"
+        },
+        "BMW_F20": {
+            "on tampon": "51118060244", "arka tampon": "51128060300", "on panel": "51647245551", "direksiyon": "32307848338", "airbag beyni": "65779312315",
+            "on sag far": "63117271912", "on sol far": "63117271911", "on sag sis fari": "63177315560", "on sol sis fari": "63177315559"
+        },
+        "PSA_308": {
+            "on tampon": "1611271880", "arka tampon": "1619790480", "on panel": "9801551080", "direksiyon": "9810515180", "airbag beyni": "9811559380",
+            "on sag far": "9800531280", "on sol far": "9800531380", "on sag sis fari": "1609428180", "on sol sis fari": "1609428181"
+        }
+    };
+
+    function metniTemizle(metin) {
+        return metin.toLowerCase()
+            .replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g')
+            .replace(/ç/g, 'c').replace(/ö/g, 'o').replace(/ü/g, 'u')
+            .trim();
+    }
+
+    function kesinSorgula() {
+        const shaseInput = document.getElementById('shaseGiris').value.trim().toUpperCase();
+        const parcaInput = document.getElementById('parcaGiris').value.trim();
+        const sonucKutusu = document.getElementById('sonucKutusu');
+
+        if (!shaseInput || !parcaInput) {
+            alert("Lütfen şase numarasını ve aradığınız parça adını eksiksiz girin.");
+            return;
+        }
+        if (shaseInput.length !== 17) {
+            alert("Şase numarası tam olarak 17 karakter olmalıdır.");
+            return;
+        }
+
+        const vinDokuz = shaseInput.substring(0, 9);
+        const aracSabitDetay = KUNYE_VIN_HARITASI[vinDokuz];
+
+        let saptananAracMetni = "";
+        let tekOemKodu = "";
+
+        if (aracSabitDetay) {
+            saptananAracMetni = `MARKA: ${aracSabitDetay.marka} | MODEL: ${aracSabitDetay.model}`;
+            const motorKatalogu = ENTEGRE_MOTOR_OEM_KATALOG[aracSabitDetay.havuzId];
+            
+            if (motorKatalogu) {
+                const arananTemiz = metniTemizle(parcaInput);
+                let bulunanlar = [];
+                
+                for (let parcaAnahtari in motorKatalogu) {
+                    const anahtarTemiz = metniTemizle(parcaAnahtari);
+                    if (anahtarTemiz.includes(arananTemiz) || arananTemiz.includes(anahtarTemiz)) {
+                        bulunanlar.push(`<strong>[${parcaAnahtari.toUpperCase()}]:</strong> ${motorKatalogu[parcaAnahtari]}`);
+                    }
+                }
+                
+                if (bulunanlar.length > 0) {
+                    tekOemKodu = bulunanlar.join("<br>");
+                } else {
+                    tekOemKodu = `"${parcaInput}" aramasıyla tam eşleşen bir parça kodu bulunamadı. Örnek: ön tampon, filtre, silecek motoru, sag far, airbag beyni.`;
+                }
+            }
+        } else {
+            if (shaseInput.startsWith("ZFA") || shaseInput.startsWith("NM4")) saptananAracMetni = "MARKA: FIAT";
+            else if (shaseInput.startsWith("WVW") || shaseInput.startsWith("WAU")) saptananAracMetni = "MARKA: VOLKSWAGEN / AUDI (VAG)";
+            else if (shaseInput.startsWith("VF1")) saptananAracMetni = "MARKA: RENAULT";
+            else if (shaseInput.startsWith("WF0")) saptananAracMetni = "MARKA: FORD";
+            else if (shaseInput.startsWith("SB1")) saptananAracMetni = "MARKA: TOYOTA";
+            else if (shaseInput.startsWith("WDF") || shaseInput.startsWith("WDD")) saptananAracMetni = "MARKA: MERCEDES-BENZ";
+            else if (shaseInput.startsWith("WBA") || shaseInput.startsWith("WBS")) saptananAracMetni = "MARKA: BMW";
+            else saptananAracMetni = "Bilinmeyen Üretici";
+
+            tekOemKodu = "Girdiğiniz şase kodu blok listesinde tanımlı değil. Test için veritabanında tam kayıtlı olan Egea şaselerinin ilk 9 hanesinin <strong>ZFA356000</strong> veya <strong>NM4356000</strong> olduğunu kontrol edin.";
+        }
+
+        document.getElementById('aracSonuc').innerText = saptananAracMetni;
+        document.getElementById('oemSonuc').innerHTML = tekOemKodu;
+        sonucKutusu.style.display = "block";
+    }
+
+    function kopyalaKodu() {
+        const text = document.getElementById('oemSonuc').innerText;
+        if(text.includes("kontrol edin") || text.includes("bulunamadı")) return;
+        navigator.clipboard.writeText(text).then(() => alert("Seçilen OEM Kodları Panoya Kopyalandı!"));
+    }
+</script>
+</body>
+</html>
